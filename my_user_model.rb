@@ -1,46 +1,17 @@
 require 'sqlite3'
+require 'fileutils'
 
 class User
   attr_accessor :id, :firstname, :lastname, :age, :password, :email
 
   @@db = nil
 
-  
-  def initialize(id: nil, firstname:, lastname:, age:, password:, email:)
-    @id = id
-    @firstname = firstname
-    @lastname = lastname
-    @age = age
-    @password = password
-    @email = email
-  end
-
-  
-  def self.set_db(database)
-    @@db = database
-    @@db.results_as_hash = true
-    
-    def @@db.query(sql)
-        self.execute(sql)
-    end
-
-    @@db.execute <<-SQL
-    CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      firstname TEXT NOT NULL,
-      lastname TEXT NOT NULL,
-      age INTEGER NOT NULL,
-      password TEXT NOT NULL,
-      email TEXT NOT NULL
-    );
-  SQL
-end
-
+  # Ensure DB directory and DB file exist, and table is created
   def self.ensure_db
     return unless @@db.nil?
 
-    require 'fileutils'
     FileUtils.mkdir_p('db') unless Dir.exist?('db')
+
     @@db = SQLite3::Database.new('db/db.sql')
     @@db.results_as_hash = true
     create_table_if_not_exists
@@ -57,6 +28,15 @@ end
         email TEXT NOT NULL
       );
     SQL
+  end
+
+  def initialize(id: nil, firstname:, lastname:, age:, password:, email:)
+    @id = id
+    @firstname = firstname
+    @lastname = lastname
+    @age = age
+    @password = password
+    @email = email
   end
 
   def self.create(user_info)
