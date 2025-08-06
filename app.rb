@@ -12,9 +12,6 @@ set :views, './views'
 set :bind, '0.0.0.0'
 set :port, 8080
 
-# Initialize User model
-user_model = User.new
-
 # Helper method to check if user is logged in
 def logged_in?
   !session[:user_id].nil?
@@ -23,39 +20,40 @@ end
 # Helper method to get current user
 def current_user
   return nil unless logged_in?
-  user_model = User.new
-  user_model.find(session[:user_id])
+  User.find(session[:user_id])
 end
 
-# Helper method to remove password from user hash
+# Helper method to remove password from user object
 def sanitize_user(user)
   return nil if user.nil?
-  user_copy = user.dup
-  user_copy.delete('password')
-  user_copy
+  user_hash = {
+    id: user.id,
+    firstname: user.firstname,
+    lastname: user.lastname,
+    age: user.age,
+    email: user.email
+  }
+  user_hash
 end
 
 # GET / - Render HTML page with all users
 get '/' do
-  @users = user_model.all.values
+  @users = User.all.values
   erb :index
 end
 
 # GET /users - Return all users without passwords
 get '/users' do
   content_type :json
-  users = user_model.all
-  sanitized_users = {}
-  users.each do |id, user|
-    sanitized_users[id] = sanitize_user(user)
-  end
+  users = User.all
+  sanitized_users = users.transform_values { |user| sanitize_user(user) }
   sanitized_users.to_json
 end
 
 # POST /users - Create a new user
 post '/users' do
   content_type :json
-  
+
   user_info = {
     firstname: params[:firstname],
     lastname: params[:lastname],
@@ -63,33 +61,24 @@ post '/users' do
     password: params[:password],
     email: params[:email]
   }
-  
-  user_id = user_model.create(user_info)
-  created_user = user_model.find(user_id)
-  
-  sanitize_user(created_user).to_json
+
+  new_user = User.create(user_info)
+  sanitize_user(new_user).to_json
 end
 
 # POST /sign_in - Sign in user with email and password
 post '/sign_in' do
   content_type :json
-  
+
   email = params[:email]
   password = params[:password]
-  
-  # Find user by email and password
-  users = user_model.all
-  found_user = nil
-  
-  users.each do |id, user|
-    if user['email'] == email && user['password'] == password
-      found_user = user
-      break
-    end
+
+  found_user = User.all.values.find do |user|
+    user.email == email && user.password == password
   end
-  
+
   if found_user
-    session[:user_id] = found_user['id']
+    session[:user_id] = found_user.id
     sanitize_user(found_user).to_json
   else
     status 401
@@ -100,15 +89,15 @@ end
 # PUT /users - Update current user's password (requires login)
 put '/users' do
   content_type :json
-  
+
   unless logged_in?
     status 401
     return { error: 'Not logged in' }.to_json
   end
-  
+
   new_password = params[:password]
-  updated_user = user_model.update(session[:user_id], 'password', new_password)
-  
+  updated_user = User.update(session[:user_id], 'password', new_password)
+
   sanitize_user(updated_user).to_json
 end
 
@@ -118,7 +107,7 @@ delete '/sign_out' do
     status 401
     return
   end
-  
+
   session[:user_id] = nil
   status 204
 end
@@ -129,10 +118,10 @@ delete '/users' do
     status 401
     return
   end
-  
+
   user_id = session[:user_id]
   session[:user_id] = nil
-  user_model.destroy(user_id)
-  
+  User.destroy(user_id)
+
   status 204
 end
